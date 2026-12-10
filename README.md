@@ -102,6 +102,14 @@ Use the returned ID with `GET /runs/{run_id}` to poll status. Completed runs exp
 
 Seed 42 generated 120 distinct scenario/input combinations, 40 per fixture. Each strategy was run against the healthy fixtures and nine isolated mutations. Endpoint coverage uses 23 eligible fixture/method/path combinations. See [the measured results](benchmarks/results/summary.md), [raw observations](benchmarks/results/raw.json), and [methodology](docs/evaluation.md).
 
+| Strategy | Endpoint coverage | Initial / final validity | Defect recall | Defect precision |
+|---|---:|---:|---:|---:|
+| Random endpoint | 4/23 | 42/120 / 42/120 | 1/9 | 1/1 |
+| Dependency-aware rules | 23/23 | 120/120 / 120/120 | 9/9 | 9/9 |
+
+The rule-based suite took 3.593 s sequentially and 0.673 s in parallel across the per-fixture medians, a 5.34× speedup. Planning plus validation took 11.6 ms for the dependency-aware strategy and 1.5 ms for the single-step baseline.
+
+
 ```sh
 uv run flowguard benchmark --seed 42 --repetitions 3
 uv run python scripts/regenerate_benchmark.py benchmarks/results/raw.json

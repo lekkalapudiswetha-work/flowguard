@@ -268,7 +268,7 @@ def write_tables(raw, output: Path):
     rows = summarize(raw)
     (output / "summary.json").write_text(json.dumps(rows, indent=2) + "\n")
     with (output / "summary.csv").open("w", newline="") as stream:
-        writer = csv.DictWriter(stream, fieldnames=list(rows[0]))
+        writer = csv.DictWriter(stream, fieldnames=list(rows[0]), lineterminator="\n")
         writer.writeheader()
         writer.writerows(rows)
     table = [
