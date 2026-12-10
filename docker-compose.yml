@@ -1,0 +1,28 @@
+services:
+  flowguard:
+    build: .
+    ports:
+      - "127.0.0.1:8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+  ecommerce:
+    build: .
+    profiles: ["fixtures"]
+    command: ["/app/.venv/bin/uvicorn", "flowguard.examples:ecommerce", "--host", "0.0.0.0"]
+    ports:
+      - "127.0.0.1:8001:8000"
+  banking:
+    build: .
+    profiles: ["fixtures"]
+    command: ["/app/.venv/bin/uvicorn", "flowguard.examples:banking", "--host", "0.0.0.0"]
+    ports:
+      - "127.0.0.1:8002:8000"
+  tasks:
+    build: .
+    profiles: ["fixtures"]
+    command: ["/app/.venv/bin/uvicorn", "flowguard.examples:tasks", "--host", "0.0.0.0"]
+    ports:
+      - "127.0.0.1:8003:8000"
