@@ -1,13 +1,14 @@
 import json
 import os
 from collections import Counter
+from graphlib import CycleError, TopologicalSorter
 from typing import Literal
 
 from langchain_openai import ChatOpenAI
 from pydantic import Field
 
 from .catalog import Case
-from .models import ContractModel, Issue
+from .models import ContractModel, Issue, Ref
 
 
 class Ordering(ContractModel):
@@ -26,6 +27,37 @@ class Summary(ContractModel):
 class MappingChoice(ContractModel):
     producer: str
     field: str
+
+
+def rule_plan(case: Case):
+    steps = case.workflow.steps
+    producers = {
+        name: index for index, step in enumerate(steps) for name in step.capture
+    }
+    dependencies = {index: set() for index in range(len(steps))}
+    for index, step in enumerate(steps):
+        for ref in [*step.path.values(), step.bearer]:
+            if isinstance(ref, Ref) and ref.variable in producers:
+                dependencies[index].add(producers[ref.variable])
+    for first, second in case.domain_order:
+        dependencies[second].add(first)
+    remaining = TopologicalSorter(
+        {key: sorted(value) for key, value in dependencies.items()}
+    )
+    try:
+        remaining.prepare()
+    except CycleError:
+        return None
+    # Preserve catalog order among currently eligible steps, keeping interventions comparable.
+    order = []
+    eligible = []
+    while remaining.is_active():
+        eligible.extend(remaining.get_ready())
+        current = min(eligible)
+        eligible.remove(current)
+        order.append(current)
+        remaining.done(current)
+    return case.ordered(order)
 
 
 class Planner:
@@ -64,7 +96,11 @@ class Planner:
 
     async def plan(self, cases: list[Case], issues: list[Issue]):
         if self.client is None:
-            return {c.workflow.id: c.workflow for c in cases}
+            return {
+                workflow.id: workflow
+                for case in cases
+                if (workflow := rule_plan(case)) is not None
+            }
         payload = []
         mapping = {}
         for case in cases:

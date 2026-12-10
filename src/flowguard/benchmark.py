@@ -1,3 +1,4 @@
+import csv
 import json
 import platform
 import random
@@ -40,7 +41,7 @@ def score_defects(expected, healthy, faulty):
     # A finding also present on the control cannot establish detection of this seed.
     candidates = set(faulty) - set(healthy)
     true = {expected_key} & candidates
-    false = (candidates - true) | set(healthy)
+    false = candidates - true
     return len(true), len(false)
 
 
@@ -165,6 +166,16 @@ async def benchmark(*, seed=42, repetitions=3, live=False):
                         key: w.model_dump(mode="json")
                         for key, w in planned["accepted"].items()
                     },
+                    "initial_proposals": {
+                        key: w.model_dump(mode="json")
+                        for key, w in planned.get(
+                            "initial_proposals", planned["proposals"]
+                        ).items()
+                    },
+                    "initial_issues": [
+                        i.model_dump(mode="json")
+                        for i in planned.get("initial_issues", planned["issues"])
+                    ],
                     "last_proposals": {
                         key: w.model_dump(mode="json")
                         for key, w in planned["proposals"].items()
@@ -203,6 +214,7 @@ def summarize(raw):
                     "generated_seconds": report["generation_seconds"],
                 }
             )
+            count["fp"] += len(run_data["healthy"]["findings"])
             for mutant in run_data["mutants"].values():
                 count.update({"truth": 1, "tp": mutant["true"], "fp": mutant["false"]})
             if run_data["timing"]:
@@ -234,6 +246,20 @@ def summarize(raw):
                 "parallel_seconds": parallel or None,
             }
         )
+    baseline = next(
+        (
+            row["generation_seconds"]
+            for row in rows
+            if row["strategy"] == "endpoint_random"
+        ),
+        None,
+    )
+    for row in rows:
+        row["generation_change_vs_endpoint_percent"] = (
+            (100 * (baseline - row["generation_seconds"]) / baseline)
+            if baseline
+            else None
+        )
     return rows
 
 
@@ -241,6 +267,10 @@ def write_tables(raw, output: Path):
     output.mkdir(parents=True, exist_ok=True)
     rows = summarize(raw)
     (output / "summary.json").write_text(json.dumps(rows, indent=2) + "\n")
+    with (output / "summary.csv").open("w", newline="") as stream:
+        writer = csv.DictWriter(stream, fieldnames=list(rows[0]))
+        writer.writeheader()
+        writer.writerows(rows)
     table = [
         "# FlowGuard benchmark",
         "",

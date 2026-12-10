@@ -60,6 +60,8 @@ class State(TypedDict, total=False):
     issues: list[Issue]
     attempt: int
     initial: int
+    initial_proposals: dict[str, Workflow]
+    initial_issues: list[Issue]
     results: Annotated[list[Outcome], operator.add]
     traces: Annotated[list[Trace], operator.add]
     findings: list[Diagnosis]
@@ -151,6 +153,12 @@ def create_graph(options: Options, planner: Planner | None = None):
         return {
             "accepted": accepted,
             "issues": issues,
+            "initial_proposals": state["proposals"]
+            if state["attempt"] == 1
+            else state["initial_proposals"],
+            "initial_issues": issues
+            if state["attempt"] == 1
+            else state["initial_issues"],
             "initial": len(accepted) if state["attempt"] == 1 else state["initial"],
             "generation_seconds": perf_counter() - state["planning_start"],
             "traces": [trace("validate", start)],

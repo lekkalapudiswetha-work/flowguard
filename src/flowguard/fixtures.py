@@ -200,6 +200,18 @@ def install_bank(app, auth, fault):
         operation_id="create_account",
         response_model=Account,
         status_code=201,
+        responses={
+            201: {
+                "links": {
+                    "transferDestination": {
+                        "operationId": "transfer",
+                        "parameters": {
+                            "path.destination_id": "$response.body#/account_id"
+                        },
+                    }
+                }
+            }
+        },
     )
     async def create_account(user: str = Depends(auth)):
         key = f"account-{len(accounts)}"

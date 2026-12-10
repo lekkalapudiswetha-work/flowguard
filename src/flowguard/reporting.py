@@ -146,7 +146,7 @@ def build_report(
         rates = [
             os.getenv(f"FLOWGUARD_{kind}_USD_PER_MTOK") for kind in ("INPUT", "OUTPUT")
         ]
-        if all(rate is not None for rate in rates):
+        if all(rates):
             cost = sum(
                 float(rate) * planner.tokens[f"{kind}_tokens"] / 1_000_000
                 for rate, kind in zip(rates, ("input", "output"), strict=True)
